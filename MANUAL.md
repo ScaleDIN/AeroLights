@@ -64,7 +64,9 @@ Because GPIO3 is used for LED data, **the serial monitor is unavailable** in thi
 
 If you ever rebuild the firmware with `USE_DMA 0` (bit-bang mode via Adafruit NeoPixel), the data pin becomes configurable through the web UI's Data GPIO selector, defaulting to GPIO2. GPIO2 must stay high at boot, so never add a pull-down resistor there.
 
-### Level shifting — do not skip this
+### Level shifting — do not skip this unless in a scale model where the wiring is short and the LEDs are small
+
+For what it's worth, I've powered the entire ESP8266 + WS2812 string from the ESP-01's interface board 3.3V regulator and it works fine, YMMV.
 
 The ESP8266 outputs 3.3V logic. WS2812 LEDs are rated for 5V logic and often work unreliably or not at all on a long strip without proper level shifting. Two options, in order of reliability:
 
@@ -494,9 +496,6 @@ Almost always a level-shifting or grounding issue — see §2. Confirm the 470Ω
 
 **OTA upload fails or the module doesn't come back after an update.**
 Check the flash size setting is exactly "1MB (FS:64KB OTA:~470KB)" — any other layout doesn't leave room for an OTA partition.
-
-**Changing hostname disconnects and never reconnects.**
-Fixed — this was traced to two bugs: the password field being blanked on any Wi-Fi settings save (even ones that didn't touch the password), and `ESP.restart()` being called from inside an HTTP handler where it could silently hang. Both are resolved in the current build; if you're running an older version, re-flash.
 
 **A channel's mode-specific field (e.g. "Flash ms" vs "Min brightness") shows the wrong label.**
 Should update instantly when you change Mode — if it doesn't, you may be on an older build; re-flash the current firmware.
