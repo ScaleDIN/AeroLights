@@ -497,9 +497,6 @@ Almost always a level-shifting or grounding issue — see §2. Confirm the 470Ω
 **OTA upload fails or the module doesn't come back after an update.**
 Check the flash size setting is exactly "1MB (FS:64KB OTA:~470KB)" — any other layout doesn't leave room for an OTA partition.
 
-**Changing hostname disconnects and never reconnects.**
-Fixed — this was traced to two bugs: the password field being blanked on any Wi-Fi settings save (even ones that didn't touch the password), and `ESP.restart()` being called from inside an HTTP handler where it could silently hang. Both are resolved in the current build; if you're running an older version, re-flash.
-
 **A channel's mode-specific field (e.g. "Flash ms" vs "Min brightness") shows the wrong label.**
 Should update instantly when you change Mode — if it doesn't, you may be on an older build; re-flash the current firmware.
 
