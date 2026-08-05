@@ -230,7 +230,7 @@ const FN_CH_DEFAULTS=["Cust Ch1","Cust Ch2","Cust Ch3","Cust Ch4",
 // FN is rebuilt every draw() to pick up live custom channel names from S.chnames
 let FN=[...FN_BUILTIN,...FN_CH_DEFAULTS];
 const SC_BUILTIN=["Off","Ground","Taxi","Flight","Night","Ident","Combat / EMCON","Approach"];
-const MD=["Steady","Single flash","Double flash","Triple flash","Pulse","Blink","Flame","ID Strobe","Custom Strobe"];
+const MD=["Steady","Single flash","Double flash","Triple flash","Pulse","Blink","Flame","ID Strobe","Custom Strobe","Bounce"];
 const IDSTROBE_NAMES=["Norm","A","B","C","D","E","F"];
 // Live custom strobe pattern slot names — rebuilt in draw() from S.strobe
 let STROBE_SLOT_NAMES=["Strobe 1","Strobe 2","Strobe 3","Strobe 4"];
@@ -376,9 +376,9 @@ function draw(){
      :c.md===8
      ?`<select data-k="p" data-opts="Strobe Slot">${STROBE_SLOT_NAMES.map((n,k)=>`<option value="${k}"${k===c.p?" selected":""}>${n}</option>`).join("")}</select>`
      :`<input type="number" min="20" max="60000" step="10" value="${c.p}" data-k="p">`}</div>
-    <div><small>${c.md===6?'Min brightness':'Flash ms'}</small><input type="number" min="0" ${c.md===6?'max="255" step="1"':'max="5000" step="5"'} value="${c.on}" data-k="on" title="${c.md===6?'Flame: brightness floor (0=full depth, 140=always bright)':'Flash on-time in ms'}"></div>
-    <div><small>Offset 0-255</small><input type="number" min="0" max="255" value="${c.ph}" data-k="ph"
-     title="Phase offset within the animation period. 0=in sync, 128=half period behind. Use to make two channels alternate (e.g. beacons, wig-wag strobes)."></div>
+    <div><small>${c.md===5?'Rise time ms':c.md===6?'Min brightness':c.md===9?'Beam width (must match all LEDs in group)':'Flash ms'}</small><input type="number" min="0" ${c.md===5?'max="2000" step="10"':(c.md===6||c.md===9)?'max="255" step="1"':'max="5000" step="5"'} value="${c.on}" data-k="on" title="${c.md===5?'Incandescent rise time (ms). Fall is 2× this value (tungsten cools slower than it heats). Set 0 for a hard on/off square wave.':c.md===6?'Flame: brightness floor (0=full depth, 140=always bright)':c.md===9?'Bounce: beam width 0-255. A built-in base ensures the beam always reaches the next LED, so any setting gives a gradient. 0=tightest spot, 80=smooth KITT (default), 255=wide diffuse glow':'Flash on-time in ms'}"></div>
+    <div><small>${c.md===9?'Position (0=L, 255=R)':'Offset 0-255'}</small><input type="number" min="0" max="255" value="${c.ph}" data-k="ph"
+     title="${c.md===9?'Bounce: this LED\'s position in the scan group. Set 0 on the left-most LED, 255 on the right-most, evenly spaced in between.':'Phase offset within the animation period. 0=in sync, 128=half period behind. Use to make two channels alternate (e.g. beacons, wig-wag strobes).'}"></div>
    </div>`;
   d.querySelectorAll("[data-k]").forEach(el=>{
    const k=el.dataset.k;
@@ -398,14 +398,32 @@ function draw(){
     if(k==="md"){
      const card=el.closest('.ch');
      const val=+el.value;
-     // Flash ms <-> Min brightness (Flame mode)
+     // Flash ms <-> Rise time ms (Blink) <-> Min brightness (Flame) <-> Beam width (Bounce)
      const onInput=card.querySelector('[data-k="on"]');
      if(onInput){
       const lbl=onInput.previousElementSibling;
-      const isFlame=(val===6);
-      if(lbl) lbl.textContent=isFlame?'Min brightness':'Flash ms';
-      onInput.max=isFlame?'255':'5000';
-      onInput.step=isFlame?'1':'5';
+      const isBlink=(val===5),isFlame=(val===6),isBounce=(val===9);
+      if(lbl) lbl.textContent=isBlink?'Rise time ms':isFlame?'Min brightness':isBounce?'Beam width (must match all LEDs in group)':'Flash ms';
+      onInput.max=isBlink?'2000':(isFlame||isBounce)?'255':'5000';
+      onInput.step=isBlink?'10':(isFlame||isBounce)?'1':'5';
+      if(isBlink){
+       onInput.title='Incandescent rise time (ms). Fall is 2× this value. Set 0 for hard on/off.';
+       // If switching into Blink from another mode, a large leftover value (e.g. 400ms
+       // from Flash2) would silently create a very long fade — clamp it down.
+       if(+onInput.value>2000) onInput.value='0';
+      } else if(isFlame) onInput.title='Brightness floor (0=full depth, 140=always bright)';
+      else if(isBounce)  onInput.title='Beam width 0-255. 0=tightest spot, 80=smooth KITT-style gradient (default), 255=wide diffuse glow. A built-in 10% base ensures adjacent LEDs always overlap.';
+      else               onInput.title='Flash on-time in ms';
+     }
+     // Offset label changes to Position in Bounce mode
+     const phInput=card.querySelector('[data-k="ph"]');
+     if(phInput){
+      const phLbl=phInput.previousElementSibling;
+      const isBounce=(val===9);
+      if(phLbl) phLbl.textContent=isBounce?'Position (0=L, 255=R)':'Offset 0-255';
+      phInput.title=isBounce
+       ?"This LED's position in the scan group (0=left-most, 255=right-most, evenly spaced in between)"
+       :'Phase offset within the animation period. 0=in sync, 128=half period behind.';
      }
      // Period ms <-> ID Pattern <-> Strobe Slot dropdown, depending on mode
      const pBox=card.querySelector('[data-k="p"]');

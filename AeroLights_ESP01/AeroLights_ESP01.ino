@@ -60,7 +60,7 @@ enum : uint8_t {
   FN_COUNT   // 26
 };
 enum : uint8_t {
-  MODE_STEADY=0,MODE_FLASH1,MODE_FLASH2,MODE_FLASH3,MODE_PULSE,MODE_BLINK,MODE_FLAME,MODE_IDSTROBE,MODE_CUSTOM_STROBE,MODE_COUNT
+  MODE_STEADY=0,MODE_FLASH1,MODE_FLASH2,MODE_FLASH3,MODE_PULSE,MODE_BLINK,MODE_FLAME,MODE_IDSTROBE,MODE_CUSTOM_STROBE,MODE_BOUNCE,MODE_COUNT
 };
 enum : uint8_t {
   SC_OFF=0,SC_GROUND,SC_TAXI,SC_FLIGHT,SC_NIGHT,SC_IDENT,
@@ -313,7 +313,20 @@ uint8_t waveLevel(const ChannelCfg &c, uint32_t now) {
   uint32_t t=(now+(uint32_t)c.phase*p/255)%p;
   switch(c.mode) {
     case MODE_STEADY: return 255;
-    case MODE_BLINK:  return (t<p/2)?255:0;
+    case MODE_BLINK: {
+      // onTime=0 → classic hard square wave (backward compatible).
+      // onTime>0 → trapezoidal waveform: ramp up over onTime ms, plateau at 255,
+      //            ramp down over 2×onTime ms (tungsten heats faster than it cools),
+      //            plateau at 0, repeat. Simulates an incandescent filament bulb.
+      if(!c.onTime) return (t < p/2) ? 255 : 0;
+      uint32_t R = min((uint32_t)c.onTime, p/4);   // rise (capped to ¼ period)
+      uint32_t F = min((uint32_t)c.onTime*2, p/4); // fall (2× rise, capped)
+      if(t < R)    return (uint8_t)((uint32_t)t * 255u / R);
+      if(t < p/2)  return 255;                      // on plateau
+      uint32_t t2 = t - p/2;
+      if(t2 < F)   return (uint8_t)((F - t2) * 255u / F);
+      return 0;                                      // off plateau
+    }
     case MODE_PULSE:  { float a=(2.0f*3.14159265f*t)/p; return (uint8_t)(127.5f*(1.0f-cosf(a))); }
     case MODE_FLASH1: case MODE_FLASH2: case MODE_FLASH3: {
       uint16_t on=c.onTime?c.onTime:40; uint8_t n=c.mode;
@@ -415,6 +428,38 @@ uint8_t waveLevel(const ChannelCfg &c, uint32_t now) {
         if(t2<cum) return 0; // inside this group's trailing gap
       }
       return 0;
+    }
+    case MODE_BOUNCE: {
+      // KITT-style scanner: a bright spot sweeps left→right→left continuously.
+      //
+      // Offset (phase) = this LED's position in the scan group (0=left, 255=right).
+      // Period         = full back-and-forth cycle time (ms).
+      // Beam width     = controls spot size (0-255).
+      //   0   → narrowest practical beam (still has the 0.10 guaranteed base, see below)
+      //   50  → tight KITT spot
+      //   128 → medium — adjacent LEDs always share brightness nicely for 5-8 LEDs
+      //   255 → wide, diffuse glow across most of the strip
+      //
+      // The half-width formula adds a fixed base of 25/255≈0.10 to whatever onTime
+      // supplies. This guarantees that the beam always reaches the nearest neighbour
+      // even at low onTime settings: for 5 evenly-spaced LEDs (spacing ≈ 0.25) the
+      // beam edge always sits past the midpoint to the next LED, eliminating the
+      // dark gap between steps that would otherwise appear when w < LED spacing.
+      //
+      // Falloff: cosine bell (smooth taper to zero at the hard cutoff distance).
+      float pos_t = 0.5f*(1.0f - cosf(2.0f*3.14159265f*(float)now/(float)p));
+      // Inset LED positions into [0.05, 0.95] so the scanner (range [0, 1])
+      // overshoots both ends by the same 5%.  This makes turnaround behaviour
+      // strictly symmetric: left and right end LEDs are always at the same
+      // distance from the scanner when it pauses, so neither neighbour is
+      // brighter than the other.  Without this, the end LED sits exactly at
+      // the scanner's turning point (dist=0, full brightness) with no overshoot,
+      // so any tiny phase inaccuracy creates a visible left-right asymmetry.
+      float pos_l = 0.05f + (c.phase / 255.0f) * 0.90f;
+      float w     = (c.onTime / 255.0f) + 0.10f; // user range + guaranteed 10% base
+      float dist  = fabsf(pos_t - pos_l);
+      if(dist >= w) return 0;
+      return (uint8_t)(0.5f*(1.0f + cosf(3.14159265f*dist/w))*255.0f);
     }
   }
   return 0;
@@ -689,7 +734,22 @@ void handleChannel(){
     c.period=constrain(c.period,20,60000);
   }
   c.mode  =newMode;
-  c.onTime=constrain(argL("on",c.onTime),  5,5000);
+  // In BOUNCE mode onTime encodes beam width (0-255), not a flash duration.
+  // In BLINK  mode onTime encodes rise time (0-2000ms); 0=hard square wave.
+  //   When switching INTO Blink from any other mode, reset to 0 unless the
+  //   client sent an explicit 'on' param — prevents Flash-mode leftover values
+  //   (e.g. 400ms) from unexpectedly creating long incandescent fades.
+  bool prevWasBlink =(c.mode==MODE_BLINK);
+  bool prevWasBounce=(c.mode==MODE_BOUNCE);
+  if(newMode==MODE_BOUNCE){
+    if(server.hasArg("on"))    c.onTime=constrain(argL("on",c.onTime),0,255);
+    else if(!prevWasBounce)    c.onTime=80; // entering Bounce fresh → medium default beam
+    // (keeps existing value when already in Bounce mode and no 'on' sent)
+  }
+  else if(newMode==MODE_BLINK){
+    if(server.hasArg("on"))  c.onTime=constrain(argL("on",c.onTime),0,2000);
+    else if(!prevWasBlink)   c.onTime=0; // entering Blink fresh → hard blink default
+  } else                     c.onTime=constrain(argL("on",c.onTime),5,5000);
   c.phase =constrain(argL("ph",c.phase),   0,255);
   markDirty();lastContact=millis();ok();
 }
