@@ -183,29 +183,47 @@ To use a slot, set a channel's <b style="color:var(--ink)">Mode</b> to <b style=
 <button id="clearwifi" class="danger">Clear WiFi</button>
 </div></section>
 
+<!-- Copy-to modal — shared by scene copy and channel copy.
+     Fixed overlay so it appears without scrolling the page, regardless of
+     where on the page the trigger button sits. -->
+<div id="copy-panel" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;align-items:center;justify-content:center;padding:16px">
+<div style="background:var(--panel);border:1px solid var(--amber);border-radius:12px;padding:16px;max-width:480px;width:100%;max-height:80vh;display:flex;flex-direction:column;gap:0;box-shadow:0 8px 32px #0006">
+<h2 id="copy-title" style="margin:0 0 10px;flex-shrink:0">Copy to</h2>
+<div id="copy-body" style="flex:1;overflow-y:auto;min-height:0"></div>
+<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center;flex-shrink:0">
+<button id="copy-all" class="sm">☑ All</button>
+<button id="copy-none" class="sm">☐ None</button>
+<div style="flex:1"></div>
+<button id="copy-cancel" class="sm danger">Cancel</button>
+<button id="copy-ok" class="sm on">Copy to selected</button>
+</div></div></div>
+
 <!-- Export selector — shown when user clicks Export config -->
-<div id="exp" style="display:none;background:var(--panel);border:1px solid var(--amber);border-radius:10px;padding:14px;margin-bottom:12px">
-<h2 id="exp-title">Export</h2>
-<div id="exp-body"></div>
-<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+<div id="exp" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;align-items:center;justify-content:center;padding:16px">
+<div style="background:var(--panel);border:1px solid var(--amber);border-radius:12px;padding:16px;max-width:480px;width:100%;max-height:80vh;display:flex;flex-direction:column;gap:0;box-shadow:0 8px 32px #0006">
+<h2 id="exp-title" style="margin:0 0 10px;flex-shrink:0">Export</h2>
+<div id="exp-body" style="flex:1;overflow-y:auto;min-height:0"></div>
+<div id="exp-meta" style="flex-shrink:0;border-top:1px solid var(--edge);padding-top:10px;margin-top:10px"></div>
+<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center;flex-shrink:0">
 <button id="exp-all" class="sm">☑ All</button>
 <button id="exp-none" class="sm">☐ None</button>
 <div style="flex:1"></div>
 <button id="exp-cancel" class="sm danger">Cancel</button>
 <button id="exp-ok" class="sm on">Export selected</button>
-</div></div>
+</div></div></div>
 
-<!-- Import selector — appears when a config file is loaded, hidden otherwise -->
-<div id="imp" style="display:none;background:var(--panel);border:1px solid var(--amber);border-radius:10px;padding:14px;margin-bottom:12px">
-<h2 id="imp-title">Import</h2>
-<div id="imp-body"></div>
-<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+<!-- Import selector — appears as a modal when a config file is loaded -->
+<div id="imp" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;align-items:center;justify-content:center;padding:16px">
+<div style="background:var(--panel);border:1px solid var(--amber);border-radius:12px;padding:16px;max-width:480px;width:100%;max-height:80vh;display:flex;flex-direction:column;gap:0;box-shadow:0 8px 32px #0006">
+<h2 id="imp-title" style="margin:0 0 10px;flex-shrink:0">Import</h2>
+<div id="imp-body" style="flex:1;overflow-y:auto;min-height:0"></div>
+<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center;flex-shrink:0">
 <button id="imp-all" class="sm">☑ All</button>
 <button id="imp-none" class="sm">☐ None</button>
 <div style="flex:1"></div>
 <button id="imp-cancel" class="sm danger">Cancel</button>
 <button id="imp-ok" class="sm on">Import selected</button>
-</div></div>
+</div></div></div>
 
 <section><h2>Tools</h2><div class="tools">
 <button id="save">Save to memory</button>
@@ -365,7 +383,7 @@ function draw(){
    <input type="color" value="${hex(c)}" data-k="col">
    <b>${FN[f]}</b>
    ${f>=18?`<button class="icn" data-k="fnrn" title="Rename (max 8 chars)">✎</button>`:''}
-   <label class="meta" style="text-transform:none"><input type="checkbox" data-k="in"${on?" checked":""}> in ${scNames[S.sc]||"scene"}</label>
+   <button class="icn" data-k="cpy" title="Copy ${FN[f]} settings to other channels">⊹</button>   <label class="meta" style="text-transform:none"><input type="checkbox" data-k="in"${on?" checked":""}> in ${scNames[S.sc]||"scene"}</label>
    <button class="icn" data-k="rst" title="Reset ${FN[f]} to factory defaults">↺</button>
    <button class="icn" data-k="exp" title="Export ${FN[f]} channel definition">⤓</button></div>
    <div class="row"><label>Level</label><input type="range" min="0" max="255" value="${c.l}" data-k="l"><span class="val">${c.l}</span></div>
@@ -383,6 +401,7 @@ function draw(){
   d.querySelectorAll("[data-k]").forEach(el=>{
    const k=el.dataset.k;
    const act=()=>{
+    if(k==="cpy"){copyChannel(f,FN[f],S.ch[f]);return;}
     if(k==="fnrn"){
      const nm=prompt("Channel name (max 8 chars):",FN[f]);
      if(nm!=null&&nm.trim().length>0)
@@ -458,7 +477,7 @@ function draw(){
     }
    };
    if(el.type==="range"){el.oninput=()=>el.nextElementSibling.textContent=el.value;el.onchange=act;}
-   else if(k==="rst"||k==="exp"||k==="fnrn")el.onclick=act;
+   else if(k==="rst"||k==="exp"||k==="fnrn"||k==="cpy")el.onclick=act;
    else el.onchange=act;
   });
   $("chans").appendChild(d);
@@ -533,6 +552,13 @@ function showImportUI(data,scNames){
   _imp=data;
   const body=$("imp-body");body.innerHTML='';
   $("imp-title").textContent='Select what to import'+(data._aircraft?' from '+data._aircraft:'');
+  // If the file carries a note, show it as a prominent info box before the checklist
+  if(data._note){
+    const box=document.createElement('div');
+    box.style.cssText='background:#0e151d;border:1px solid var(--edge);border-radius:6px;padding:9px 11px;margin-bottom:10px;font:11px/1.5 ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--dim)';
+    box.textContent=data._note;
+    body.appendChild(box);
+  }
   const mk=(tag,props,par)=>{const el=document.createElement(tag);if(props)Object.assign(el,props);if(par)par.appendChild(el);return el;};
   const hdr=t=>{const p=mk('p',{className:'meta'},body);p.style.cssText='margin:8px 0 4px;text-transform:uppercase;letter-spacing:.1em';p.textContent=t;};
 
@@ -646,7 +672,7 @@ function showImportUI(data,scNames){
       const sp=mk('span',null,row);sp.style.font='12px ui-monospace,Menlo,monospace';sp.textContent=o.t;
     });
   }
-  $("imp").style.display='';$("imp").scrollIntoView({behavior:'smooth',block:'start'});
+  $("imp").style.display='flex';
 }
 
 async function applyImport(){
@@ -779,16 +805,40 @@ function showExportUI(){
     const cb=mk('input',{type:'checkbox',checked:true},row);cb.dataset.type='esetting';cb.dataset.key=o.k;
     const sp=mk('span',null,row);sp.style.font='12px ui-monospace,Menlo,monospace';sp.textContent=o.t;
   });
-  $("exp").style.display='';$("exp").scrollIntoView({behavior:'smooth',block:'start'});
+  $("exp").style.display='flex';
+
+  // Metadata inputs — below the checklist, always visible regardless of scroll
+  const meta=$("exp-meta"); meta.innerHTML='';
+  const ml=document.createElement('p');ml.className='meta';
+  ml.style.cssText='margin:0 0 5px;text-transform:uppercase;letter-spacing:.1em';
+  ml.textContent='Export notes (optional)';meta.appendChild(ml);
+  const mhint=document.createElement('p');
+  mhint.style.cssText='font:10px/1.4 ui-sans-serif,-apple-system,sans-serif;color:var(--dim);margin:0 0 6px';
+  mhint.textContent='Shown as an info box at the top of the import dialog when someone loads this file.';
+  meta.appendChild(mhint);
+  const titleIn=document.createElement('input');
+  titleIn.type='text';titleIn.id='exp-meta-title';
+  titleIn.placeholder='Short title (e.g. F/A-18E Super Hornet — F18 lighting rig)';
+  titleIn.style.cssText='width:100%;box-sizing:border-box;margin-bottom:5px';
+  meta.appendChild(titleIn);
+  const noteIn=document.createElement('textarea');
+  noteIn.id='exp-meta-note';noteIn.rows=3;
+  noteIn.placeholder='Notes — LED wiring, scene descriptions, etc.';
+  noteIn.style.cssText='width:100%;box-sizing:border-box;resize:vertical';
+  meta.appendChild(noteIn);
 }
 
 function doExport(){
   const selSc=[...$("exp-body").querySelectorAll('[data-type=escene]:checked')].map(cb=>+cb.dataset.idx);
   const selSt=[...$("exp-body").querySelectorAll('[data-type=esetting]:checked')].map(cb=>cb.dataset.key);
+  const metaTitle=($("exp-meta-title")&&$("exp-meta-title").value.trim())||'';
+  const metaNote =($("exp-meta-note") &&$("exp-meta-note").value.trim()) ||'';
   if(!selSc.length&&!selSt.length){toast("Nothing selected");return;}
   $("exp").style.display='none';
   const scNames=[...SC_BUILTIN,...(S.cnames||["Custom 1","Custom 2","Custom 3","Custom 4","Custom 5","Custom 6","Custom 7","Custom 8"])];
   const obj={type:"aerolights-config",v:S.v};
+  if(metaTitle) obj._aircraft=metaTitle;
+  if(metaNote)  obj._note=metaNote;
   if(selSt.includes('settings'))['n','m','cap','mb','dc','fl','boot','apcd'].forEach(k=>{if(S[k]!=null)obj[k]=S[k];});
   if(selSt.includes('ch')&&S.ch)  obj.ch=S.ch;
   if(selSt.includes('map')&&S.map)  obj.map =S.map .slice(0,S.n);
@@ -849,17 +899,78 @@ async function scanWifi(){
 $("scanBtn").onclick=scanWifi;
 
 // ---- Copy scene ----
-// ---- Copy scene ----
-function copyScene(srcIdx,srcName,srcMask,scNames){
-  const list=scNames.map((n,i)=>i+': '+n).join('\n');
-  const ans=prompt('Copy "'+srcName+'" to which scene?\n\n'+list,'');
-  if(ans===null)return;
-  const dest=parseInt(ans);
-  if(isNaN(dest)||dest<0||dest>=scNames.length||dest===srcIdx)
-    {toast("Invalid scene number");return;}
-  api('/api/mask?s='+dest+'&m='+srcMask)
-    .then(load).then(()=>toast('Copied to "'+scNames[dest]+'"'));
+// ---- Shared copy-to panel (scenes and channels) ----
+// Shows a checkbox list of targets so the user can copy one source into
+// multiple destinations at once.  Uses the same visual pattern as the
+// import and export panels for consistency.
+
+let _copyAction = null; // set by showCopyPanel, consumed by confirmCopy
+
+function showCopyPanel(title, items, onConfirm){
+  _copyAction = onConfirm;
+  $("copy-title").textContent = title;
+  const body = $("copy-body"); body.innerHTML = '';
+  const mk = (tag,props,par) => { const el=document.createElement(tag); if(props)Object.assign(el,props); if(par)par.appendChild(el); return el; };
+  items.forEach((item,idx) => {
+    const stripe = idx%2 ? 'background:rgba(255,255,255,0.04);' : '';
+    const wrap = mk('label',null,body);
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:5px;cursor:'+(item.src?'default':'pointer')+';'+stripe;
+    const cb = mk('input',{type:'checkbox',checked:false,disabled:!!item.src},wrap);
+    cb.dataset.val = item.value;
+    const sp = mk('span',null,wrap);
+    sp.style.cssText = 'font:12px ui-monospace,Menlo,monospace;'+(item.src?'color:var(--dim)':'');
+    sp.textContent = item.label + (item.src ? ' ← source' : '');
+  });
+  $("copy-panel").style.display = 'flex'; // modal overlay — no page scroll needed
 }
+
+async function confirmCopy(){
+  if(!_copyAction) return;
+  const selected = [...$("copy-body").querySelectorAll('input:not(:disabled):checked')].map(cb=>cb.dataset.val);
+  if(!selected.length){ toast("Nothing selected"); return; }
+  $("copy-panel").style.display = 'none';
+  const fn = _copyAction; _copyAction = null;
+  toast("Copying…");
+  await fn(selected);
+}
+
+// Copy one scene mask to multiple target scene slots
+function copyScene(srcIdx, srcName, srcMask, scNames){
+  const items = scNames.map((n,i) => ({label:i+': '+n, value:i, src:i===srcIdx}));
+  showCopyPanel('Copy "'+srcName+'" scene to:', items, async (targets) => {
+    for(const t of targets) await api('/api/mask?s='+t+'&m='+srcMask);
+    await load();
+    toast('Copied to '+targets.length+' scene'+(targets.length>1?'s':''));
+  });
+}
+
+// Copy one channel's colour/mode/timing to multiple target function slots
+function copyChannel(srcF, srcName, c){
+  // Show all named functions (skip FN[0] = "–"/none)
+  const items = FN.slice(1).map((n,i) => ({label:(i+1)+': '+n, value:i+1, src:(i+1)===srcF}));
+  showCopyPanel('Copy "'+srcName+'" settings to:', items, async (targets) => {
+    for(const t of targets)
+      await api(`/api/ch?f=${t}&r=${c.r}&g=${c.g}&b=${c.b}&l=${c.l}&md=${c.md}&p=${c.p}&on=${c.on}&ph=${c.ph}`);
+    await load();
+    toast('Copied to '+targets.length+' channel'+(targets.length>1?'s':''));
+  });
+}
+
+$("copy-all").onclick  = () => $("copy-body").querySelectorAll('input:not(:disabled)').forEach(cb=>cb.checked=true);
+$("copy-none").onclick = () => $("copy-body").querySelectorAll('input:not(:disabled)').forEach(cb=>cb.checked=false);
+$("copy-cancel").onclick = () => { $("copy-panel").style.display='none'; _copyAction=null; };
+$("copy-ok").onclick = () => confirmCopy().catch(err=>toast("Copy error: "+err.message));
+// Close on backdrop click (clicking the dimmed area outside the card)
+$("copy-panel").onclick = e => { if(e.target===$("copy-panel")){ $("copy-panel").style.display='none'; _copyAction=null; } };
+// Close on Escape
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if($('copy-panel').style.display==='flex'){$('copy-panel').style.display='none';_copyAction=null;}
+  if($('imp').style.display==='flex'){$('imp').style.display='none';_imp=null;}
+  if($('exp').style.display==='flex') $('exp').style.display='none';
+});
+$('imp').onclick=e=>{if(e.target===$('imp')){$('imp').style.display='none';_imp=null;}};
+$('exp').onclick=e=>{if(e.target===$('exp')) $('exp').style.display='none';};
 
 // ---- Custom Strobe Patterns editor ----
 // Illustrative group presets matching the named patterns from the source
