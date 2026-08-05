@@ -4,7 +4,7 @@ A WS2812-based scale-model aircraft lighting controller built on the ESP-01 / ES
 
 This manual covers hardware, wiring, power budgeting, first-time setup, and every feature of the web interface. It assumes you already have the two firmware files (`AeroLights_ESP01.ino` and `web_ui.h`) flashed to your module — see [Flashing the firmware](#flashing-the-firmware) if not.
 
-Like it? Buy me a coffee!
+Like it? Buy me a coffee! Built it? Link it! I'd love to see what you do with it.
 [![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/scaledin)
 
 ---
