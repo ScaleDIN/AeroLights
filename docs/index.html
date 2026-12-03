@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroLights installer</title>
+<meta name="description" content="Install the AeroLights firmware on an ESP32 or ESP8266 board from the browser.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+<main>
+  <h1>AeroLights</h1>
+  <p class="lead">Navigation, strobe and cockpit lights for scale models on WS2812 LEDs, set up from a web page on
+    the board, with an optional little MFD display. Firmware for ESP32 and ESP8266 boards.
+    <span class="version" id="ver"></span></p>
+
+  <div class="card">
+    <h2>Update a board that already runs AeroLights</h2>
+    <p>Open the board's web page and click <strong>Check for update</strong> under <strong>Tools</strong>. It
+      fetches the new firmware from this site and installs it over WiFi. Your settings stay, and no cable is
+      needed.</p>
+    <p class="muted" style="margin-top:10px">That needs the board on your home WiFi: on its own
+      <em>AeroLights-XXXX</em> network your browser has no internet. Either join it to your WiFi first, or download
+      the <code>-ota.bin</code> file for your chip from the
+      <a href="https://github.com/ScaleDIN/AeroLights/releases/latest">latest release</a> and upload it with
+      <strong>Tools &rarr; Upload firmware</strong>.</p>
+  </div>
+
+  <div class="card">
+    <h2>First install</h2>
+    <ol>
+      <li>Connect the board by USB. On boards with USB built into the chip (ESP32-C3 and -S3 Super Mini, XIAO
+        ESP32-C6): if the installer can't connect, <strong>hold BOOT while you plug it in</strong>, then let go.
+        An ESP-01S needs a USB-serial adapter with GPIO0 held to GND at power-up (a programmer with a
+        "PROG" switch does this).</li>
+      <li>Click <strong>Install</strong> and pick the board's port. The installer finds out which chip it is and
+        writes the matching build.
+        <p style="margin:12px 0 4px">
+        <esp-web-install-button manifest="manifest.json">
+          <button slot="activate" class="btn">Install</button>
+          <span slot="unsupported">Use Chrome or Edge on a computer, or the command line below.</span>
+          <span slot="not-allowed">Open this page over https to install.</span>
+        </esp-web-install-button></p></li>
+      <li>When it says the installation is done, close that window and unplug the board, then plug it back in.</li>
+      <li>Join the WiFi network <strong>AeroLights-XXXX</strong>, password <strong>flyfast1</strong>. The setup
+        page opens by itself; if not, browse to <code>http://192.168.4.1</code>.</li>
+    </ol>
+    <p class="note">Installing again over USB? Leave "Erase device" unticked to keep the board's settings. Tick it
+      only for a completely fresh start.</p>
+  </div>
+
+  <div class="card">
+    <h2>Boards</h2>
+    <p class="muted" style="margin-bottom:10px">Wire the LEDs' data line to the default pin for your chip. On ESP32
+      you can move it later on the web page; check your board's pinout first, as some pins stop a board from
+      booting. On ESP8266 the pin is fixed.</p>
+    <table>
+      <tr><td><strong>ESP32-C3</strong></td><td>Super Mini</td><td>GPIO10</td></tr>
+      <tr><td><strong>ESP32-S3</strong></td><td>Super Mini</td><td>GPIO48</td></tr>
+      <tr><td><strong>ESP32-C6</strong></td><td>XIAO ESP32C6</td><td>GPIO17</td></tr>
+      <tr><td><strong>ESP32, ESP32-S2</strong></td><td>dev boards</td><td>GPIO4</td></tr>
+      <tr><td><strong>ESP8266</strong></td><td>ESP-01S; lights only, no display</td><td id="pin8266">GPIO3 (RX)</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Command line instead</h2>
+    <p>With Python 3, download the full image for your chip from the
+      <a href="https://github.com/ScaleDIN/AeroLights/releases/latest">latest release</a>
+      (<code>aerolights-&lt;chip&gt;-v&lt;version&gt;.bin</code>; chip is <code>esp32</code>, <code>s2</code>,
+      <code>s3</code>, <code>c3</code>, <code>c6</code> or <code>esp8266</code>) and run, for example:</p>
+<pre><code id="cmd">python -m pip install esptool
+python -m esptool write-flash 0 aerolights-c3-v1.3.0-U.bin</code></pre>
+    <p>A full image also clears the board's settings.</p>
+  </div>
+
+  <footer>Source, documentation and issues: <a href="https://github.com/ScaleDIN/AeroLights">github.com/ScaleDIN/AeroLights</a></footer>
+</main>
+<script>
+  fetch("manifest.json").then(r => r.json()).then(m => {
+    document.getElementById("ver").textContent = "Version " + m.version + ".";
+    const c = document.getElementById("cmd");
+    c.textContent = c.textContent.replace(/-v[^ ]+\.bin/, "-v" + m.version + ".bin");
+  }).catch(() => {});
+</script>
+</body>
+</html>

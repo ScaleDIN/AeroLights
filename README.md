@@ -7,6 +7,16 @@ This manual covers hardware, wiring, power budgeting, first-time setup, and ever
 Like it? Buy me a coffee! Built it? Link it! I'd love to see what you do with it.
 [![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/scaledin)
 
+## Install in the browser
+
+The quickest way onto a board: open the **[AeroLights installer](https://scaledin.github.io/AeroLights/)**
+in Chrome or Edge, plug the board in by USB and click **Install**. It installs AeroLights Universal, the
+newer firmware for ESP32 (classic, S2, S3, C3, C6) and ESP8266 boards, with the optional MFD display on ESP32.
+Boards already running it update over WiFi from their own page: **Tools → Check for update**. Full images
+for esptool are on the [releases page](https://github.com/ScaleDIN/AeroLights/releases/latest).
+
+This manual describes the original ESP-01 firmware in `AeroLights_ESP01/`.
+
 ---
 
 ## Table of contents
