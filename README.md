@@ -1,21 +1,144 @@
-# AeroLights — User Manual
+# AeroLights
 
-A WS2812-based scale-model aircraft lighting controller built on the ESP-01 / ESP-01S, with a full browser-based control panel, OTA firmware updates, and no app required.
+Navigation, strobe, beacon and cockpit lighting for scale models on WS2812 LEDs, set up from a web page the
+board serves itself: no app, no cloud account, nothing to install. On ESP32 boards it can also drive a small
+TFT "glass cockpit" display (the MFD) with animated instrument screens.
 
-This manual covers hardware, wiring, power budgeting, first-time setup, and every feature of the web interface. It assumes you already have the two firmware files (`AeroLights_ESP01.ino` and `web_ui.h`) flashed to your module — see [Flashing the firmware](#flashing-the-firmware) if not.
+There are two firmwares here:
+
+- **AeroLights Universal** (current, binaries on the [releases page](https://github.com/ScaleDIN/AeroLights/releases/latest)):
+  ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6 and ESP8266 (ESP-01S). Lights on every board, plus the MFD
+  display on ESP32. Install it from the browser, update it over WiFi.
+- **AeroLights ESP-01** (the original, source in [`AeroLights_ESP01/`](AeroLights_ESP01/)): ESP-01 / ESP-01S
+  only, lights only. Its full manual is [further down this page](#aerolights-esp-01-manual).
 
 Like it? Buy me a coffee! Built it? Link it! I'd love to see what you do with it.
 [![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/scaledin)
 
+---
+
 ## Install in the browser
 
-The quickest way onto a board: open the **[AeroLights installer](https://scaledin.github.io/AeroLights/)**
-in Chrome or Edge, plug the board in by USB and click **Install**. It installs AeroLights Universal, the
-newer firmware for ESP32 (classic, S2, S3, C3, C6) and ESP8266 boards, with the optional MFD display on ESP32.
-Boards already running it update over WiFi from their own page: **Tools → Check for update**. Full images
-for esptool are on the [releases page](https://github.com/ScaleDIN/AeroLights/releases/latest).
+1. Open the **[AeroLights installer](https://scaledin.github.io/AeroLights/)** in Chrome or Edge on a computer.
+2. Plug the board in by USB and click **Install**. The installer detects the chip and writes the matching
+   build. On boards with USB built into the chip (ESP32-C3 and -S3 Super Mini, XIAO ESP32-C6): if it can't
+   connect, **hold BOOT while you plug the board in**, then let go. An ESP-01S needs a USB-serial adapter
+   with GPIO0 held to GND at power-up.
+3. Unplug the board and plug it back in. Join the WiFi network **AeroLights-XXXX**, password **flyfast1**;
+   the setup page opens by itself, or browse to `http://192.168.4.1`.
 
-This manual describes the original ESP-01 firmware in `AeroLights_ESP01/`.
+Prefer the command line? Each release has a full image per chip
+(`aerolights-<chip>-v<version>.bin`, chip = `esp32`, `s2`, `s3`, `c3`, `c6` or `esp8266`):
+
+```
+python -m pip install esptool
+python -m esptool write-flash 0 aerolights-c3-v1.3.1-U.bin
+```
+
+A full image also clears the board's settings; the installer keeps them unless you tick "Erase device".
+
+### Updating
+
+Boards already running AeroLights Universal update over WiFi from their own page: **Tools → Check for
+update** fetches the new firmware from the installer site and installs it, settings kept. That needs the
+board on your home WiFi (on its own `AeroLights-XXXX` network your browser has no internet); otherwise
+download the `-ota.bin` for your chip from the [latest release](https://github.com/ScaleDIN/AeroLights/releases/latest)
+and upload it with **Tools → Upload firmware**.
+
+---
+
+## Supported boards
+
+| Chip | Board with ready-made pins | LED data pin | Display (MFD) |
+|---|---|---|---|
+| ESP32-C3 | Super Mini | GPIO10 | yes |
+| ESP32-S3 | Super Mini | GPIO48 | yes |
+| ESP32-C6 | Seeed XIAO ESP32C6 | GPIO17 | yes |
+| ESP32 (classic) | dev boards | GPIO4 | yes |
+| ESP32-S2 | dev boards | GPIO4 | yes |
+| ESP8266 | ESP-01 / ESP-01S (1 MB) | GPIO3 (RX), fixed | no, lights only |
+
+On ESP32 the LED data pin can be moved later under **Lights → Power & behaviour → Data GPIO**; the pin picker
+marks which pins are safe, strapping, USB or best avoided on your chip. Check your board's pinout before
+wiring: some pins stop a board from booting, and the flash pins can damage it. On the ESP8266 build the pin
+is fixed to GPIO3 by the DMA LED driver, exactly as in the [ESP-01 manual](#2-wiring).
+
+### Display pins (ESP32)
+
+The prebuilt firmware drives an **ST7735 SPI TFT** (128×160 by default; 128×128 and 160×80 panels are
+picked on the Display tab). It's write-only, so five wires plus power:
+
+| Chip | MOSI (SDA) | SCLK (SCL) | CS | DC (A0) | RST |
+|---|---|---|---|---|---|
+| ESP32-C3 Super Mini | GPIO2 | GPIO3 | GPIO4 | GPIO5 | GPIO6 |
+| ESP32-S3 Super Mini | GPIO4 | GPIO5 | GPIO1 | GPIO2 | GPIO3 |
+| XIAO ESP32C6 | GPIO1 (D1) | GPIO0 (D0) | GPIO22 (D4) | GPIO21 (D3) | GPIO2 (D2) |
+| ESP32 (classic) | GPIO1 | GPIO0 | GPIO22 | GPIO21 | GPIO2 |
+| ESP32-S2 | GPIO35 | GPIO36 | GPIO34 | GPIO33 | GPIO38 |
+
+The classic ESP32 and S2 rows are generic defaults (GPIO0 is a boot strapping pin on the classic ESP32), so
+check them against your board's pinout first. Wire the panel's backlight (BL/LED) to 3V3, or to a spare GPIO and set it as the backlight pin on the Display
+tab to dim it from the page. Nothing connected? The display just stays off; the lights work without it.
+
+---
+
+## Wiring an ESP32 board
+
+- **LED data** from the pin in the table above to the first LED's DIN, through a ~470 Ω resistor. ESP32
+  boards put out 3.3 V logic: for short wire runs inside a model that's usually fine on WS2812s; for long
+  runs use a 74AHCT125 level shifter (see [Level shifting](#level-shifting--do-not-skip-this-unless-in-a-scale-model-where-the-wiring-is-short-and-the-leds-are-small)).
+- **Power.** A dozen or so LEDs at cockpit-lighting brightness run fine from the board's 5V pin on USB power.
+  Each WS2812 can draw up to ~60 mA at full white, so for more LEDs give the strip its own 5 V supply,
+  a 1000 µF capacitor at the first pixel, and **common ground** with the board. Set **Current cap** (Lights →
+  Power & behaviour) to what your supply can deliver.
+- **ESP32-C3 Super Minis** are prone to WiFi brownouts on weak supplies; power them well, or build with
+  `WIFI_LOW_POWER 1`.
+- **Up to 60 LEDs**; set the count under Lights → Strip map.
+
+If a pin change ever makes the board crash at boot, it recovers on its own: after 3 crashed boots in a row it
+puts the LED pin back to the default above and turns the display backlight pin off.
+
+---
+
+## What's in AeroLights Universal
+
+The **Lights** tab is the same control panel the [ESP-01 manual](#6-web-interface-overview) describes
+(functions, flash modes, custom strobe patterns, scenes, the three-layer strip map, import/export), with these
+additions:
+
+- **More flash modes:** Sweep and Bounce (a beam moving along the strip, scanner or rotating-beacon style),
+  and a decay setting on Double/Triple flash so later flashes in a burst are dimmer, like a xenon strobe.
+- **Show mode:** a timed sequence of up to 12 scenes, optionally looping; pick ▶ Show mode as the Boot scene
+  and the model runs its show by itself at every power-on.
+- **Admin password** (optional, Network section) for the page and API. Forgot it? Power the board on 3 times
+  in a row, cutting power within 5 s the first two times; the strip blinks green and the password is removed.
+- **Check for update** in Tools, and a configurable LED data pin on ESP32.
+
+The **Display** tab (ESP32) runs the MFD:
+
+- Up to **6 windows** on the panel, each placed, sized and rotated freely, each showing its own screen.
+- **Built-in instrument screens:** radar, HSI, threat warning, fuel, engines, HUD, moving map, stores, TACAN,
+  ADI, AoA, gear, RWR, terrain and contour maps and more, all following one simulated flight so headings and
+  turns agree across windows.
+- **Your own screens:** a small JSON drawing language, with a live preview and a visual *Create a screen*
+  editor in the page, 32 slots on the board; or upload BMP images.
+- **Display scenes:** save up to 8 window layouts and link them to LED scenes, so switching to Night (or a
+  show-mode step) also switches the cockpit display.
+- **Live** view: the page shows what the display is drawing.
+
+Settings save automatically, and once set up the model needs only power, no WiFi network or computer.
+
+---
+
+# AeroLights ESP-01 manual
+
+This part describes the original ESP-01 firmware in [`AeroLights_ESP01/`](AeroLights_ESP01/), built with the
+Arduino IDE and flashed over serial. Most of it (sections 5 to 18) applies to AeroLights Universal's Lights
+tab as well; the hardware sections (1 to 4) are for the ESP-01.
+
+It covers hardware, wiring, power budgeting, first-time setup, and every feature of the web interface. It
+assumes you already have the two firmware files (`AeroLights_ESP01.ino` and `web_ui.h`) flashed to your
+module — see [Flashing the firmware](#4-flashing-the-firmware) if not.
 
 ---
 
