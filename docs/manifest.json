@@ -1,6 +1,6 @@
 {
   "name": "AeroLights",
-  "version": "1.3.2-U",
+  "version": "1.3.3-U",
   "new_install_prompt_erase": true,
   "builds": [
     {
